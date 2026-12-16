@@ -1,0 +1,723 @@
+% Compilar con pdfLaTeX, XeLaTeX o Tectonic.
+% Para generar una copia sin apariciones, añadir handout a documentclass.
+\documentclass[aspectratio=169,12pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\decimalpoint
+
+% Colores editables. Fondo claro, azul marino y verde petróleo.
+\definecolor{Marino}{HTML}{20364B}
+\definecolor{Petroleo}{HTML}{286F70}
+\definecolor{Texto}{HTML}{293642}
+\definecolor{Gris}{HTML}{617180}
+\definecolor{Fondo}{HTML}{FBFCFD}
+\definecolor{Linea}{HTML}{D7E1E5}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamercolor{normal text}{fg=Texto,bg=Fondo}
+\setbeamercolor{structure}{fg=Petroleo}
+\setbeamercolor{frametitle}{fg=Marino,bg=Fondo}
+\setbeamercolor{title}{fg=Marino}
+\setbeamercolor{alerted text}{fg=Petroleo}
+\setbeamercolor{itemize item}{fg=Petroleo}
+\setbeamerfont{title}{size=\fontsize{32}{36}\selectfont,series=\bfseries}
+\setbeamerfont{frametitle}{size=\fontsize{21}{25}\selectfont,series=\bfseries}
+\setbeamerfont{footline}{size=\fontsize{8}{10}\selectfont}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{itemize item}{\raisebox{0.1ex}{\scriptsize\textbullet}}
+\setbeamercovered{invisible}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \vbox to 13mm{%
+    \vskip 2mm
+    \hbox to \textwidth{\usebeamerfont{frametitle}\color{Marino}\strut\insertframetitle\hfil}%
+    \vfill
+    {\color{Petroleo}\hrule height 0.65pt}%
+  }%
+  \vspace{1mm}%
+}
+\setbeamertemplate{footline}{%
+  \hspace{10mm}%
+  {\color{Gris}Modelo SIR\hfill Cálculo Numérico\hspace{7mm}\insertframenumber\hspace{10mm}}%
+  \vspace{3mm}%
+}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\parskip}{4pt}
+
+% Resultado esencial al pie del contenido. Las apariciones reservan el espacio.
+\newcommand<>{\esencial}[1]{%
+  \par\vfill
+  {\color{Linea}\hrule height 0.5pt}\vspace{2mm}%
+  {\color{Petroleo}\fontsize{11}{13}\selectfont\bfseries\uncover#2{#1}}\par
+}
+\newcommand{\etiqueta}[1]{{\color{Petroleo}\bfseries #1}}
+
+\title{Modelo SIR}
+\subtitle{Euler explícito y Runge--Kutta de orden 4}
+\author{Roberto Moya \quad Óscar Román \quad Paula Santaballa}
+\date{30 de noviembre de 2026}
+
+\begin{document}
+
+% 01. Portada
+\begin{frame}[plain]
+  \vspace{10mm}
+  {\color{Petroleo}\small CÁLCULO NUMÉRICO}\par
+  \vspace{6mm}
+  {\usebeamerfont{title}\color{Marino}\inserttitle}\par
+  \vspace{3mm}
+  {\large\color{Gris}\insertsubtitle}\par
+  \vspace{9mm}
+  {\color{Petroleo}\rule{22mm}{1.2pt}}\par
+  \vfill
+  {\normalsize\insertauthor}\par
+  {\small\color{Gris}\insertdate}\par
+  \vspace{6mm}
+\end{frame}
+
+% 02. Definiciones y conservación. Dos pasos.
+\begin{frame}[t]{Los compartimentos del modelo}
+  \vspace{5mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.30\textwidth}
+      {\fontsize{32}{36}\selectfont\color{Marino}$S(t)$}\par
+      \etiqueta{Susceptibles}\par
+      Pueden contraer la enfermedad.
+    \end{column}
+    \begin{column}{0.30\textwidth}
+      {\fontsize{32}{36}\selectfont\color{Marino}$I(t)$}\par
+      \etiqueta{Infectivos}\par
+      Pueden transmitirla.
+    \end{column}
+    \begin{column}{0.30\textwidth}
+      {\fontsize{32}{36}\selectfont\color{Marino}$R(t)$}\par
+      \etiqueta{Retirados}\par
+      Recuperados con inmunidad o fallecidos.
+    \end{column}
+  \end{columns}
+  \vspace{7mm}
+  \uncover<2->{
+    \[
+       S\ \xrightarrow{\text{contagio}}\ I\
+       \xrightarrow{\text{retirada}}\ R
+    \]
+  }
+  \esencial<2->{Contabilizamos una población total constante, $P=S+I+R$.}
+  \note{El modelo describe la evolución conjunta de tres grupos. R incluye también a quienes fallecen, por lo que P cuenta todos los compartimentos.}
+\end{frame}
+
+% 03. Se conserva la totalidad de las hipótesis del borrador.
+\begin{frame}[t]{Hipótesis del SIR clásico}
+  \vspace{2mm}
+  \begin{itemize}\setlength{\itemsep}{3mm}
+    \item<1-> \textbf{Población cerrada.} Ni nacimientos ni muertes ajenas a la enfermedad.
+    \item<1-> \textbf{Mezcla homogénea.} Todos los individuos tienen la misma probabilidad de contagiarse.
+    \item<2-> \textbf{Inmunidad permanente.} Los recuperados permanecen en $R$ (no se vuelven a infectar).
+    \item<2-> \textbf{Inmediatez.} Cualquier infectado es inmediatamente infeccioso.
+    \item<3-> \textbf{Parámetros constantes.} Se contagia a una tasa constante durante todo el periodo de la enfermedad.
+  \end{itemize}
+  \esencial<3->{Estas hipótesis delimitan qué situaciones puede describir el modelo.}
+  \note{La duración individual de la fase infecciosa puede variar. Una tasa gamma constante representa una duración media de 1/gamma.}
+\end{frame}
+
+% 04. Variables del modelo
+\begin{frame}[t]{Variables del modelo}
+  \vspace{3mm}
+  \begin{itemize}
+    \setlength{\itemsep}{5mm}
+    \item<1-> \textbf{Susceptibles, $S(t)$.}
+    Individuos que pueden contraer la enfermedad.
+
+    \item<2-> \textbf{Infectivos, $I(t)$.}
+    Individuos con la enfermedad activa que pueden
+    transmitirla a los susceptibles.
+
+    \item<3-> \textbf{Retirados, $R(t)$.}
+    Individuos recuperados con inmunidad o fallecidos
+    a causa de la enfermedad.
+  \end{itemize}
+
+  \esencial<3->{
+    La población total permanece constante:
+    $P=S(t)+I(t)+R(t)$.
+  }
+\end{frame}
+
+% --- NUEVAS DIAPOSITIVAS INTEGRADAS ---
+
+% 05. Parámetros del modelo
+\begin{frame}[t]{Parámetros del modelo}
+  \vspace{3mm}
+  Los parámetros que gobiernan la dinámica de la epidemia son:
+  \vspace{4mm}
+  \begin{itemize}
+    \setlength{\itemsep}{5mm}
+    \item<1-> \etiqueta{Tasa de transmisión ($\beta$).}
+    Mide la rapidez con la que se propaga el contagio entre susceptibles e infectivos.
+
+    \item<2-> \etiqueta{Tasa de recuperación ($\gamma$).}
+    Determina la velocidad a la que los infectivos pasan al grupo de retirados.
+  \end{itemize}
+  \esencial<2->{Ambos parámetros son positivos y constantes en el modelo clásico.}
+\end{frame}
+
+% 06. Unidades del modelo
+\begin{frame}[t]{Unidades de variables y parámetros}
+  \vspace{1mm}
+  \begin{itemize}
+    \setlength{\itemsep}{3mm}
+    \item<1-> \textbf{Tiempo ($t$):} $\text{tiempo}$ (días, semanas, meses...).
+    \item<1-> \textbf{Población ($P, S, I, R$):} número de individuos.
+    \item<2-> \textbf{Tasa de transmisión ($\beta$):} $\text{tiempo}^{-1}$. Representa los contactos efectivos por infectado y unidad de tiempo en una población totalmente susceptible.
+    \item<3-> \textbf{Tasa de recuperación ($\gamma$):} $\text{tiempo}^{-1}$. Representa la fracción de infectivos que se recupera o retira por unidad de tiempo.
+  \end{itemize}
+  \esencial<3->{La consistencia dimensional exige que cada derivada tenga unidades de $\text{individuos}/\text{tiempo}$.}
+\end{frame}
+
+% 07. Deducción de las ecuaciones (I)
+\begin{frame}[t]{Deducción de las ecuaciones (I)}
+  \vspace{1mm}
+  \begin{itemize}
+    \setlength{\itemsep}{4mm}
+    \item<1-> La velocidad a la que crece la población retirada ($R$) es proporcional al número de infectivos:
+    \[
+      R'(t) = \gamma I(t)
+    \]
+    \item<2-> La velocidad de contagio es proporcional al producto $S(t)I(t)$ y a la capacidad de transmisión $\beta$. Como los susceptibles disminuyen:
+    \[
+      S'(t) = -\beta S(t)I(t)
+    \]
+  \end{itemize}
+  \esencial<2->{El signo negativo refleja el flujo de salida desde el compartimento $S$.}
+\end{frame}
+
+% 08. Deducción de las ecuaciones (II)
+\begin{frame}[t]{Deducción de las ecuaciones (II)}
+  \vspace{1mm}
+  Al ser la población total constante ($S + I + R = P$), derivando respecto al tiempo se tiene:
+  \[
+    (S + I + R)' = P' = 0 \implies I'(t) = -S'(t) - R'(t)
+  \]
+  \uncover<2->{
+    Sustituyendo las expresiones anteriores obtenemos el sistema preliminar de EDO:
+    \[
+      \begin{cases}
+        S'(t) = -\beta S(t)I(t), \\[1mm]
+        I'(t) = \beta S(t)I(t) - \gamma I(t), \\[1mm]
+        R'(t) = \gamma I(t).
+      \end{cases}
+    \]
+  }
+  \esencial<2->{Este planteamiento requiere un ajuste dimensional respecto al tamaño poblacional.}
+\end{frame}
+
+% 09. Normalización del modelo
+\begin{frame}[t]{Normalización del modelo}
+  \vspace{1mm}
+  Sin normalizar, el término $\beta S I$ tiene unidades de $\text{individuos}^2/\text{tiempo}$ y duplicar una ciudad con igual proporción de infectados cuadruplicaría artificialmente los contagios.
+  \uncover<2->{
+    \vspace{2mm}
+    Dividiendo el término de interacción por la población total $P$:
+    \[
+      \begin{cases}
+        S'(t) = -\dfrac{\beta S(t)I(t)}{P}, \\[2mm]
+        I'(t) = \dfrac{\beta S(t)I(t)}{P} - \gamma I(t), \\[2mm]
+        R'(t) = \gamma I(t).
+      \end{cases}
+    \]
+  }
+  \esencial<2->{Dividir por $P$ garantiza que el contagio dependa de la proporción de susceptibles.}
+\end{frame}
+
+% --- FIN DE LAS NUEVAS DIAPOSITIVAS ---
+
+% 10. Sistema SIR
+\begin{frame}[t]{Sistema SIR}
+  \setlength{\parskip}{2pt}
+  \setlength{\abovedisplayskip}{4pt}
+  \setlength{\belowdisplayskip}{4pt}
+
+  \[
+    \begin{cases}
+      S'(t)=-\dfrac{\beta S(t)I(t)}{P},\\[2mm]
+      I'(t)=\dfrac{\beta S(t)I(t)}{P}-\gamma I(t),\\[2mm]
+      R'(t)=\gamma I(t).
+    \end{cases}
+  \]
+
+  \uncover<2->{
+    \etiqueta{Condiciones iniciales}
+    \hfill $S_0,I_0,R_0\geq 0$
+
+    \[
+      S(0)=S_0,\quad
+      I(0)=I_0,\quad
+      R(0)=R_0,
+      \qquad S_0+I_0+R_0=P.
+    \]
+  }
+
+  % Único bloque de conclusión
+  \esencial<3->{
+    En general, no hay una solución explícita
+    en funciones elementales.
+    \par
+    Podemos obtener una relación exacta entre $S$ y $R$.
+  }
+\end{frame}
+
+% 11. Deducción completa de la relación S(R), con constante de integración.
+\begin{frame}[t]{Relación entre  $S(t)$ y $R(t)$}
+  \[
+     \frac{S'}{S}=-\frac{\beta}{P}I
+     \uncover<2->{=-\frac{\beta}{P\gamma}R'}
+  \]
+  \uncover<2->{
+    \par
+    Usamos $R'=\gamma I$ e integramos desde el estado inicial y obtenemos:
+
+    \[
+       \log\left(S(t)\right)
+       =-K\frac{\beta}{P\gamma}\bigl(R(t)-R_0\bigr)
+    \]
+  }
+  \uncover<3->{
+    \[
+       \color{Petroleo}
+       S(t)=S_0\exp\!\left[-\frac{\beta}{P\gamma}\bigl(R(t)-R_0\bigr)\right]
+    \]
+  }
+  \esencial<3->{Conocido $R(t)$, esta relación determina $S(t)$.}
+  \note{Para el caso R0=0, la fórmula se reduce a S(t)=S0 exp(-beta R(t)/(P gamma)). La relación es exacta para el modelo continuo.}
+\end{frame}
+
+% 12. Referencia numérica, sin identificarla con una solución analítica.
+\begin{frame}[t]{Referencia numérica}
+  La conservación de población proporciona
+  \[
+     I(t)=P-S(t)-R(t).
+  \]
+  \uncover<2->{
+    Sustituyendo en $R'=\gamma I$, obtenemos una ecuación escalar.
+    \[
+       R'=\gamma\left[
+       P-S_0e^{-\frac{\beta}{P\gamma}(R-R_0)}-R
+       \right].
+    \]
+  }
+  \uncover<3->{
+    \vspace{2mm}
+    \texttt{ode45} integra esta ecuación con tolerancias estrictas.\par
+    Recuperamos $S$ e $I$ y evaluamos la referencia en las mallas de cada método.
+  }
+  \esencial<3->{Comprobamos su precisión repitiendo el cálculo con tolerancias menores.}
+  \note{La constante de I=P-S-R se fija con S0+I0+R0=P. La referencia se calcula numéricamente. En el script se emplean RelTol=1e-11 y AbsTol=1e-12, que deben contrastarse frente a tolerancias más estrictas.}
+\end{frame}
+
+\begin{frame}[t]{Métodos numéricos}
+  \small
+  \setlength{\parskip}{1pt}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+
+  {\centering
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}lcc@{}}
+      \toprule
+      & \textbf{Euler explícito} & \textbf{RK4 clásico}\\
+      \midrule
+      Orden global & 1 & 4\\
+      Evaluaciones por paso & 1 & 4\\
+      Función en el estudio
+        & Comparación básica & Mejora de precisión\\
+      \bottomrule
+    \end{tabular}\par
+  }
+
+  \vspace{4mm}
+  \begin{columns}[T,onlytextwidth]
+
+    \begin{column}{0.51\textwidth}
+      \etiqueta{Euler explícito}
+      \[
+        \mathbf y_{n+1}
+        =\mathbf y_n+h\,\mathbf f(t_n,\mathbf y_n).
+      \]
+
+      \vspace{2mm}
+      \etiqueta{RK4 clásico}
+      \[
+        \mathbf y_{n+1}
+        =\mathbf y_n+\frac h6(k_1+2k_2+2k_3+k_4).
+      \]
+    \end{column}
+
+    \begin{column}{0.46\textwidth}
+      \color{Gris}
+      \fontsize{8.5}{10}\selectfont
+      \textbf{Etapas de RK4}
+      \setlength{\jot}{3pt}
+      \[
+        \begin{aligned}
+          k_1&=\mathbf f(t_n,\mathbf y_n),\\
+          k_2&=\mathbf f\!\left(
+            t_n+\tfrac h2,\mathbf y_n+\tfrac h2k_1
+          \right),\\
+          k_3&=\mathbf f\!\left(
+            t_n+\tfrac h2,\mathbf y_n+\tfrac h2k_2
+          \right),\\
+          k_4&=\mathbf f(t_n+h,\mathbf y_n+hk_3).
+        \end{aligned}
+      \]
+    \end{column}
+
+  \end{columns}
+\end{frame}
+
+
+
+% 16. Resultados numéricos. La imagen original se muestra por filas, sin alterar los datos.
+\begin{frame}[t]{Configuración del experimento}
+  \vspace{4mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \etiqueta{Problema inicial}\par
+      \vspace{2mm}
+      $\mathbf y_0=(999,1,0)^T$.\par
+      Intervalo: $[0,200]$ días. \par
+      $\beta = 0,1625$\par
+      $\alpha = 0,0625$
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \etiqueta{Mallas de cálculo}\par
+      \vspace{2mm}
+      $N=100,200,400,800$ pasos.\par
+      $h=2,1,0.5,0.25$ días.
+    \end{column}
+  \end{columns}
+  \vspace{6mm}
+  La referencia numérica se obtiene con \texttt{ode45} y se evalúa
+  en los tiempos de cada malla.
+  \esencial{Comparamos Euler y RK4 con la misma referencia y los mismos pasos.}
+\end{frame}
+
+% Comparación gráfica: las seis gráficas originales aparecen por parejas.
+\begin{frame}[t]{Comparación gráfica con la referencia}
+  \vspace{1mm}
+  \centering
+  \includegraphics[
+    draft=false,
+    width=\textwidth,
+    height=0.65\paperheight,
+    keepaspectratio
+  ]{Graficas.png}
+\end{frame}
+
+% 17. Errores máximos de Euler
+\begin{frame}[t]{Errores máximos de Euler}
+  \small
+  \setlength{\parskip}{2pt}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+
+  Error máximo absoluto en personas, para $X\in\{S,I,R\}$:
+  \[
+    E_X(h)=\max_k\left|X_k-X_{\mathrm{ref}}(t_k)\right|,
+    \qquad h=\tfrac{200}{N}.
+  \]
+
+  \vspace{2mm}
+  \uncover<2->{
+    {\centering
+      \renewcommand{\arraystretch}{1.10}
+      \setlength{\tabcolsep}{7pt}
+      \begin{tabular}{rrrrr}
+        \toprule
+        $N$ & $h$ (días) & $E_S$ & $E_I$ & $E_R$\\
+        \midrule
+        100 & 2    & 89.8109 & 35.8434 & 73.3396\\
+        200 & 1    & 45.3838 & 18.2036 & 36.6989\\
+        400 & 0.5  & 22.7755 &  9.1533 & 18.3402\\
+        800 & 0.25 & 11.4039 &  4.5867 &  9.1663\\
+        \bottomrule
+      \end{tabular}\par
+    }
+  }
+
+  \esencial<2->{
+    Al dividir $h$ por dos, el error se reduce
+    aproximadamente a la mitad.
+  }
+\end{frame}
+\end{frame}
+
+% 18. Errores máximos de RK4
+\begin{frame}[t]{Errores máximos de RK4}
+  \setlength{\parskip}{2pt}
+  Usamos la misma referencia y la misma medida del error.
+  \vspace{3mm}
+  \uncover<2->{
+    \begin{center}
+      \small
+      \renewcommand{\arraystretch}{1.35}
+      \setlength{\tabcolsep}{5pt}
+      \begin{tabular}{rrrrr}
+        \toprule
+        $N$ & $h$ (días) & $E_S$ & $E_I$ & $E_R$\\
+        \midrule
+        100 & 2    & $8.4671\cdot10^{-3}$ & $3.6676\cdot10^{-3}$ & $6.7735\cdot10^{-3}$\\
+        200 & 1    & $5.7180\cdot10^{-4}$ & $2.4677\cdot10^{-4}$ & $4.5613\cdot10^{-4}$\\
+        400 & 0.5  & $3.7120\cdot10^{-5}$ & $1.6005\cdot10^{-5}$ & $2.9591\cdot10^{-5}$\\
+        800 & 0.25 & $2.3664\cdot10^{-6}$ & $1.0196\cdot10^{-6}$ & $1.8984\cdot10^{-6}$\\
+        \bottomrule
+      \end{tabular}\par
+      {\footnotesize\color{Gris}Errores absolutos por componente, en personas.}
+    \end{center}
+  }
+  \esencial<2->{Los errores son mucho menores para estas mallas; al refinar, se reducen casi por 16.}
+  \note{La notación científica permite ver errores que antes aparecían como 0.0000 por redondeo. Al comparar con Euler usamos el mismo paso, no el mismo coste: RK4 requiere cuatro evaluaciones del campo vectorial por paso y Euler una.}
+\end{frame}
+
+% 19. Convergencia experimental
+\begin{frame}[t]{Estimación del orden}
+  \small
+  \setlength{\parskip}{2pt}
+
+  Orden estimado:
+  $p_{\mathrm{obs}}=\log_2\!\left(
+    \frac{E_X(h)}{E_X(h/2)}
+  \right)$.
+  \par
+  {\footnotesize\color{Gris}
+    Columnas: refinamiento del número de pasos $N$.
+  }
+
+  \vspace{2mm}
+  \uncover<2->{
+    {\centering
+      \fontsize{10}{11.5}\selectfont
+      \renewcommand{\arraystretch}{1.05}
+      \setlength{\tabcolsep}{7pt}
+      \begin{tabular}{llrrr}
+        \toprule
+        Método & Componente
+        & $100\to200$ & $200\to400$ & $400\to800$\\
+        \midrule
+        Euler & $S$ & 0.985 & 0.995 & 0.998\\
+              & $I$ & 0.977 & 0.992 & 0.997\\
+              & $R$ & 0.999 & 1.001 & 1.001\\
+        \midrule
+        RK4   & $S$ & 3.888 & 3.945 & 3.971\\
+              & $I$ & 3.894 & 3.947 & 3.972\\
+              & $R$ & 3.892 & 3.946 & 3.962\\
+        \bottomrule
+      \end{tabular}\par
+    }
+  }
+
+  \esencial<2->{
+    Los resultados concuerdan con orden 1 para Euler
+    y orden 4 para RK4.
+  }
+\end{frame}
+
+
+% 20. La ecuación test se distingue del sistema no lineal.
+\begin{frame}[t]{Estabilidad absoluta}
+  Consideramos $y'=\lambda y$ y escribimos el método como
+  \[
+      y_{n+1}=Q(h\lambda)y_n.
+  \]
+  \uncover<2->{
+    Una perturbación evoluciona con el mismo factor de amplificación.
+    \[
+      \delta_{n+1}=Q(h\lambda)\,\delta_n,
+      \qquad
+      \frac{\partial\bigl(Q(h\lambda)y\bigr)}{\partial y}=Q(h\lambda).
+    \]
+  }
+  \uncover<3->{
+    \[
+       \color{Petroleo}
+       \mathcal R=\{z\in\mathbb C:\ |Q(z)|<1\},
+       \qquad z=h\lambda.
+    \]
+  }
+  \esencial<3->{Dentro de la región de estabilidad, las perturbaciones se amortiguan.}
+  \note{La condición se ha deducido para la ecuación test. Para relacionarla con el SIR se utiliza posteriormente una linealización local.}
+\end{frame}
+
+% 21. Las condiciones esenciales sustituyen al párrafo extenso.
+\begin{frame}[t]{Restricciones del paso}
+  \setlength{\abovedisplayskip}{4pt}
+  \setlength{\belowdisplayskip}{4pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \etiqueta{Euler explícito}
+      \[
+         Q_E(z)=1+z
+      \]
+      \[
+         |1+z|<1
+      \]
+      Disco de centro $-1$ y radio $1$.
+      \uncover<2->{
+        \[
+           -2<h\lambda<0
+        \]
+        \[
+           \color{Petroleo}h<\frac{2}{|\lambda|}
+        \]
+      }
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \etiqueta{RK4 clásico}
+      \[
+         Q_4(z)=1+z+\tfrac{z^2}{2}+\tfrac{z^3}{6}+\tfrac{z^4}{24}
+      \]
+      \[
+         |Q_4(z)|<1
+      \]
+      \uncover<2->{
+        Para $\lambda<0$ real,
+        \[
+           -a<h\lambda<0,\qquad a\simeq2.7853
+        \]
+        \[
+           \color{Petroleo}h<\frac{a}{|\lambda|}
+        \]
+      }
+    \end{column}
+  \end{columns}
+  \esencial<2->{La estabilidad depende de $h$. Ninguno cubre todo el semiplano izquierdo.}
+  \note{En el sentido habitual de A-estabilidad, ninguno cubre todo el semiplano izquierdo. Los apuntes también emplean la expresión A-estable para pares concretos de h y lambda. La cota a es la magnitud del extremo negativo del intervalo de RK4.}
+\end{frame}
+
+% 22. Se mantiene el razonamiento de linealización.
+\begin{frame}[t]{Estabilidad local del SIR}
+Como en el modelo SIR tratamos con tres ecuaciones no lineales,
+para encontrar estos $\lambda$ hay que ``linealizar'' el problema:
+
+  escribimos el sistema como $\mathbf y'=F(\mathbf y)$, con
+  \[
+    \mathbf y=(S,I,R)^T,
+    \qquad
+    F(\mathbf y)=
+    \begin{pmatrix}
+      -\beta SI/P\\[2mm]
+      \beta SI/P-\gamma I\\[2mm]
+      \gamma I
+    \end{pmatrix}.
+  \]
+  \uncover<2->{
+    Cerca de un equilibrio $\mathbf y^*$, donde $F(\mathbf y^*)=0$,
+    \[
+       \boldsymbol\delta'=J(\mathbf y^*)\,\boldsymbol\delta,
+       \qquad \boldsymbol\delta=\mathbf y-\mathbf y^*.
+    \]
+  }
+  \esencial<2->{Los autovalores de la jacobiana describen los modos de la linealización.}
+  \note{El desarrollo de Taylor incluye términos de orden superior que se omiten en el sistema linealizado. Este análisis describe el comportamiento local cerca del equilibrio.}
+\end{frame}
+
+% 23. La jacobiana general y su evaluación se conservan completas.
+\begin{frame}[t]{Matriz jacobiana}
+  \vspace{5mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \etiqueta{En un estado general}
+      \[
+        J(S,I,R)=
+        \begin{pmatrix}
+          -\dfrac{\beta I}{P} & -\dfrac{\beta S}{P} & 0\\[3mm]
+          \dfrac{\beta I}{P} & \dfrac{\beta S}{P}-\gamma & 0\\[3mm]
+          0 & \gamma & 0
+        \end{pmatrix}.
+      \]
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \uncover<2->{
+        \etiqueta{En el equilibrio}\par
+        $\mathbf y^*=(S^*,0,P-S^*)$
+        \[
+          J(\mathbf y^*)=
+          \begin{pmatrix}
+            0 & -\beta S^*/P & 0\\[2mm]
+            0 & \beta S^*/P-\gamma & 0\\[2mm]
+            0 & \gamma & 0
+          \end{pmatrix}.
+        \]
+      }
+    \end{column}
+  \end{columns}
+  \esencial<2->{La familia de equilibrios corresponde a estados con $I^*=0$.}
+\end{frame}
+
+% 24. Autovalores y alcance de las cotas.
+\begin{frame}[t]{Autovalores y paso en la fase final}
+  De $\det\bigl(J(\mathbf y^*)-\lambda\,\mathrm{Id}\bigr)=0$ obtenemos
+  \[
+     \lambda_1=0,\qquad \lambda_2=0,\qquad
+     \color{Petroleo}\lambda_3=\frac{\beta S^*}{P}-\gamma.
+  \]
+  \uncover<2->{
+    En el equilibrio final, $\beta S_\infty/P<\gamma$ y $\lambda_3<0$.
+    \[
+      \text{Euler}\quad h<\frac{2}{|\lambda_3|}
+      \qquad\qquad
+      \text{RK4}\quad h<\frac{a}{|\lambda_3|},\quad a\simeq2.7853.
+    \]
+  }
+  \uncover<3->{
+    Los modos con $\lambda=0$ son neutros, pues $Q(0)=1$.\par
+    Las cotas anteriores amortiguan el modo asociado a $\lambda_3$.
+  }
+  \esencial<3->{Son condiciones locales de amortiguación cerca del equilibrio final.}
+  \note{La estabilidad absoluta admite alternancia de signo en una perturbación. Para Euler, evitar esa alternancia en el modo escalar requiere además h menor o igual que 1/abs(lambda3). Las cotas locales no garantizan positividad ni precisión a lo largo de toda la trayectoria no lineal.}
+\end{frame}
+
+% 25. Regiones y A-estabilidad
+\begin{frame}[t]{Regiones y A-estabilidad}
+  \setlength{\abovedisplayskip}{4pt}
+  \setlength{\belowdisplayskip}{4pt}
+
+  La región de estabilidad absoluta viene dada por
+  \[
+    \mathcal R
+    =\{z\in\mathbb C:\ |Q(z)|<1\}.
+  \]
+
+  \uncover<2->{
+    Para Euler y RK4, $Q$ es un polinomio no constante.
+    Por tanto,
+    \[
+      \lim_{|z|\to\infty}|Q(z)|=\infty
+      \quad\Longrightarrow\quad
+      \mathcal R\text{ es acotada}.
+    \]
+  }
+
+  \uncover<3->{
+    La A-estabilidad exige incluir todo el semiplano izquierdo,
+    \[
+      \{z\in\mathbb C:\ \operatorname{Re}(z)<0\}
+      \subseteq\mathcal R.
+    \]
+
+    Una región acotada no puede contener ese semiplano.
+  }
+
+  \esencial<3->{
+    Euler explícito y RK4 no son A-estables.
+  }
+\end{frame}
+
+\end{document}
