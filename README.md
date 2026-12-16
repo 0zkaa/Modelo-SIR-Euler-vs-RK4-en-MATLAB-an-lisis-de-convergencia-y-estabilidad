@@ -31,3 +31,5 @@ y el de RK4 del orden de 10⁻⁶.
 - `src/`: métodos numéricos y estimación del orden.
 - `docs/Seminario_CN.pdf`: presentación con la teoría y los resultados.
 
+## Autoría
+- Trabajo Grupal junto a dos compañeros de clase.
